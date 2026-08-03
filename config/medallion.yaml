@@ -1,0 +1,74 @@
+# Shared medallion lake configuration — used by CDK (infra/constants.py) and Glue jobs (hr_common).
+
+data_lake_bucket: hr-poc-bronze-{account}
+aws_region: us-west-2
+
+prefixes:
+  bronze: bronze
+  silver: silver
+  gold_import: gold_import
+  scripts: scripts/glue
+  wheels: artifacts/wheels
+  spark_ui_logs: spark-ui-logs
+
+glue:
+  database_name: hr_analytics
+  workflow_name: hr-silver-workflow
+  version: "4.0"
+  artifact_version: latest
+  defaults:
+    max_retries: 1
+    timeout_minutes: 120
+    enable_metrics: true
+    enable_continuous_logging: true
+    enable_spark_ui: true
+    # Silver is a full-refresh pipeline (writes use overwrite); bookmarks would make
+    # reruns skip already-read Bronze files and emit partial output. Keep them off.
+    job_bookmark_option: job-bookmark-disable
+
+jobs:
+  entity_resolution:
+    name: hr-silver-entity-resolution
+    workers: 2
+    worker_type: G.1X
+    timeout_minutes: 60
+    autoscaling: false
+  dimensions:
+    name: hr-silver-dimensions
+    workers: 2
+    worker_type: G.1X
+    timeout_minutes: 60
+    autoscaling: false
+  payroll_summary:
+    name: hr-silver-payroll-summary
+    workers: 5
+    worker_type: G.2X
+    timeout_minutes: 120
+    autoscaling: false
+  timecard_summary:
+    name: hr-silver-timecard-summary
+    workers: 10
+    worker_type: G.2X
+    timeout_minutes: 240
+    autoscaling: true
+
+# EC2 host for Neo4j + Phase 5 FastAPI (Docker Compose). Same HrAnalytics stack.
+ec2:
+  enabled: true
+  instance_type: r6i.xlarge
+  volume_size_gb: 100
+  # Leave empty to use the account default VPC + a public subnet.
+  vpc_id: ""
+  subnet_id: ""
+  # Optional EC2 key pair name; omit for SSM Session Manager only.
+  key_name: ""
+  # Restrict in non-POC environments (e.g. "203.0.113.10/32").
+  api_ingress_cidr: "0.0.0.0/0"
+  api_port: 8001
+  # Gold scale for S3 sync + Neo4j Docker volume name (hr_neo4j_{scale}_data).
+  gold_scale: pilot
+  # Comma-separated browser origins for FastAPI CORS (update after you know the UI URL).
+  cors_origins: "http://localhost:5173,http://127.0.0.1:5173"
+  bedrock_model_id: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+  # S3 prefix for app sources uploaded by CDK (Docker build context).
+  app_deploy_prefix: artifacts/ec2-app

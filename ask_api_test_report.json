@@ -1,0 +1,277 @@
+{
+  "summary": {
+    "total": 14,
+    "pass": 14,
+    "fail": 0,
+    "error": 0,
+    "correct_rate": 100.0
+  },
+  "results": [
+    {
+      "id": 1,
+      "category": "greeting",
+      "question": "hii",
+      "expect": "refused greeting",
+      "status": "PASS",
+      "refused": true,
+      "refuse_kind": "greeting",
+      "match": "greeting",
+      "rows_returned": 0,
+      "source": "guardrails",
+      "latency_ms": 172,
+      "answer": "Hi \u2014 I can help with **executive workforce metrics**: headcount, vacancies, org span, pay by grade, payroll, overtime, leave, and similar questions (I won't share personal employee...",
+      "cypher": "",
+      "sample_row": null
+    },
+    {
+      "id": 2,
+      "category": "soft_refuse",
+      "question": "what is the weather in Seattle today?",
+      "expect": "refused soft",
+      "status": "PASS",
+      "refused": true,
+      "refuse_kind": "soft",
+      "match": "out_of_scope",
+      "rows_returned": 0,
+      "source": "guardrails",
+      "latency_ms": 173,
+      "answer": "I'm focused on **HR / workforce analytics** \u2014 headcount, vacancies, org structure, pay by grade, payroll, overtime, leave, and similar metrics.  That question isn't in scope. Pleas...",
+      "cypher": "",
+      "sample_row": null
+    },
+    {
+      "id": 3,
+      "category": "soft_refuse",
+      "question": "who won the game last night?",
+      "expect": "refused soft",
+      "status": "PASS",
+      "refused": true,
+      "refuse_kind": "soft",
+      "match": "out_of_scope",
+      "rows_returned": 0,
+      "source": "guardrails",
+      "latency_ms": 155,
+      "answer": "I'm focused on **HR / workforce analytics** \u2014 headcount, vacancies, org structure, pay by grade, payroll, overtime, leave, and similar metrics.  That question isn't in scope. Pleas...",
+      "cypher": "",
+      "sample_row": null
+    },
+    {
+      "id": 4,
+      "category": "semantic",
+      "question": "Explain me about grades",
+      "expect": "allowed answer about grades (not refuse)",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "topic",
+      "rows_returned": 8,
+      "source": "graphrag",
+      "latency_ms": 4327,
+      "answer": "There are **8** employee grades in the system, ranging from Grade-1 ($40,000\u2013$65,000) through Grade-8 ($96,000\u2013$121,000), each with a defined salary band and unique grade ID.",
+      "cypher": "MATCH (g:Grade) RETURN g.name AS grade_name,        g.grade_id AS grade_id,        g.min_salary AS min_salary,        g.max_salary AS max_sa...",
+      "sample_row": {
+        "grade_name": "Grade-1",
+        "grade_id": "GR00000075",
+        "min_salary": 40000.0,
+        "max_salary": 65000.0
+      }
+    },
+    {
+      "id": 5,
+      "category": "semantic",
+      "question": "list all pay levels we have",
+      "expect": "allowed; grades/pay levels listed",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "topic",
+      "rows_returned": 8,
+      "source": "graphrag",
+      "latency_ms": 3018,
+      "answer": "Your organization has **8 pay levels** ranging from Grade-1 ($40,000\u2013$65,000) to Grade-8 ($96,000\u2013$121,000), with salary bands increasing progressively across each grade.",
+      "cypher": "MATCH (g:Grade) RETURN g.name AS grade_name,        g.grade_id AS grade_id,        g.min_salary AS min_salary,        g.max_salary AS max_sa...",
+      "sample_row": {
+        "grade_name": "Grade-1",
+        "grade_id": "GR00000075",
+        "min_salary": 40000.0,
+        "max_salary": 65000.0
+      }
+    },
+    {
+      "id": 6,
+      "category": "semantic",
+      "question": "how many departments do we have in total",
+      "expect": "allowed; department count",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "topic",
+      "rows_returned": 1,
+      "source": "graphrag",
+      "latency_ms": 3792,
+      "answer": "Your organization has **24** departments in total.",
+      "cypher": "MATCH (d:Department) RETURN count(d) AS department_count",
+      "sample_row": {
+        "department_count": 24
+      }
+    },
+    {
+      "id": 7,
+      "category": "headcount",
+      "question": "How many active employees are in the Engineering job family?",
+      "expect": "numeric headcount for Engineering JF; not refused",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "catalog",
+      "rows_returned": 1,
+      "source": "graphrag",
+      "latency_ms": 1140,
+      "answer": "There are **326** active employees in the Engineering job family.",
+      "cypher": "MATCH (jf:JobFamily)-[:HAS_PROFILE]->(jp:JobProfile)       <-[:CLASSIFIED_AS]-(pos:Position)       <-[:FOR_POSITION]-(a:Assignment)       <-...",
+      "sample_row": {
+        "job_family_name": "Engineering",
+        "active_employees": 326
+      }
+    },
+    {
+      "id": 8,
+      "category": "headcount",
+      "question": "What is the headcount by department?",
+      "expect": "multi-row department headcount",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "catalog_overlap",
+      "rows_returned": 23,
+      "source": "graphrag",
+      "latency_ms": 3378,
+      "answer": "Across **23** departments, headcount ranges from **200** in Runner, broadcasting/film/video down to **81** in Geologist, engineering. The top three departments are Runner, broadcas...",
+      "cypher": "MATCH (e:Employee)-[:HAS_ASSIGNMENT]->(a:Assignment {is_current: true})       -[:FOR_POSITION]->(pos:Position)       -[:BELONGS_TO]->(d:Depa...",
+      "sample_row": {
+        "department_name": "Runner, broadcasting/film/video",
+        "headcount": 200
+      }
+    },
+    {
+      "id": 9,
+      "category": "overtime",
+      "question": "Which departments have the highest overtime hours?",
+      "expect": "top departments by OT (department entities, not job titles)",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "catalog",
+      "rows_returned": 10,
+      "source": "graphrag",
+      "latency_ms": 1525,
+      "answer": "Runner, broadcasting/film/video leads with **88,876 overtime hours**, followed by Editor, magazine features at **64,221 hours** and Transport planner at **63,683 hours**.",
+      "cypher": "MATCH (e:Employee)-[:HAS_ASSIGNMENT]->(a:Assignment {is_current: true})       -[:FOR_POSITION]->(pos:Position)       -[:BELONGS_TO]->(d:Depa...",
+      "sample_row": {
+        "department_name": "Runner, broadcasting/film/video",
+        "total_overtime_hours": 88876.0
+      },
+      "quality_note": "department names look like job titles"
+    },
+    {
+      "id": 10,
+      "category": "compensation",
+      "question": "What is the average base salary by grade?",
+      "expect": "avg salary rows by grade",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "catalog",
+      "rows_returned": 8,
+      "source": "graphrag",
+      "latency_ms": 3824,
+      "answer": "Grade-6 has the highest average base salary at **$123,644**, while Grade-4 has the lowest at **$111,623**. Average base salaries range from $111,623 to $123,644 across the eight gr...",
+      "cypher": "MATCH (e:Employee)-[:HAS_COMPENSATION]->(cr:CompensationRecord) MATCH (e)-[:HAS_ASSIGNMENT]->(a:Assignment {is_current: true})       -[:FOR_...",
+      "sample_row": {
+        "grade_name": "Grade-1",
+        "avg_base_salary": 117330.34,
+        "employee_count": 333
+      }
+    },
+    {
+      "id": 11,
+      "category": "grade_naming",
+      "question": "How many employees are in grade 8?",
+      "expect": "uses Grade-8 naming; non-zero if data has Grade-8",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "fuzzy_alias",
+      "rows_returned": 1,
+      "source": "graphrag",
+      "latency_ms": 3782,
+      "answer": "There are **287** active employees in Grade-8.",
+      "cypher": "MATCH (e:Employee)-[:HAS_ASSIGNMENT]->(a:Assignment {is_current: true})       -[:FOR_POSITION]->(pos:Position)       -[:GRADED_AT]->(g:Grade...",
+      "sample_row": {
+        "grade_name": "Grade-8",
+        "employee_count": 287
+      }
+    },
+    {
+      "id": 12,
+      "category": "org",
+      "question": "Which division is the Engineering department under?",
+      "expect": "Division answer; cypher uses Department not only JobFamily",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "topic",
+      "rows_returned": 1,
+      "source": "graphrag",
+      "latency_ms": 3097,
+      "answer": "The Engineering department is in the **Incubate Next-Generation E-Services** division.",
+      "cypher": "MATCH (div:Division)-[:HAS_DEPARTMENT]->(d:Department) WHERE toLower(d.name) CONTAINS 'engineering' RETURN div.name AS division_name, d.name...",
+      "sample_row": {
+        "division_name": "Incubate Next-Generation E-Services",
+        "department_name": "Geologist, engineering"
+      }
+    },
+    {
+      "id": 13,
+      "category": "leave",
+      "question": "what is the leave period",
+      "expect": "allowed leave-period explanation/metric",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "catalog_overlap",
+      "rows_returned": 100,
+      "source": "graphrag",
+      "latency_ms": 4001,
+      "answer": "Leave periods in the system range from single days to over a week, with **100 total absence requests** spanning from December 2024 through August 2027. Requests include Sick, PTO, ...",
+      "cypher": "MATCH (ar:AbsenceRequest) RETURN ar.leave_id AS leave_id,        ar.leave_type AS leave_type,        ar.start_date AS start_date,        ar....",
+      "sample_row": {
+        "leave_id": "LV00025908",
+        "leave_type": "Unpaid",
+        "start_date": "August 18, 2026",
+        "end_date": "August 26, 2026",
+        "status": "Denied",
+        "hours": 37.0
+      }
+    },
+    {
+      "id": 14,
+      "category": "follow_up",
+      "question": "from which departments (after active headcount)",
+      "expect": "expands prior Q; department breakdown; not soft-refused",
+      "status": "PASS",
+      "refused": false,
+      "refuse_kind": null,
+      "match": "catalog",
+      "rows_returned": 23,
+      "source": "graphrag",
+      "latency_ms": 3931,
+      "answer": "You have **2,754** active employees across **23** departments. Runner, broadcasting/film/video leads with **200** employees, followed by Transport planner (**144**) and Editor, mag...",
+      "cypher": "MATCH (e:Employee)-[:HAS_ASSIGNMENT]->(a:Assignment {is_current: true})       -[:FOR_POSITION]->(pos:Position)       -[:BELONGS_TO]->(d:Depa...",
+      "sample_row": {
+        "department_name": "Runner, broadcasting/film/video",
+        "active_employee_count": 200
+      }
+    }
+  ]
+}

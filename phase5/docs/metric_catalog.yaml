@@ -1,0 +1,194 @@
+# Executive metric catalog — dashboard KPIs + Ask AI allow-list / suggestions
+# Dashboard tiles use deterministic Cypher (phase5/api/metrics/queries.py).
+# Ask AI uses GraphRAG for answers; aliases/suggested_questions feed guardrails + chips only.
+
+version: 1
+audience: executive
+rules:
+  refuse_topics:
+    - individual salary or compensation for a named person
+    - raw time punches
+    - raw payroll transaction lines
+    - personal identifiable information beyond employment ids
+  payroll_note: >
+    One pay period belongs to one pay group. Company-wide totals require
+    summing the latest period across all pay groups.
+  span_threshold_note: >
+    Span overload counts managers whose current direct reports exceed a
+    user-selected threshold (default 5; allowed range 3–15).
+
+overview_kpis:
+  - id: active_headcount
+    label: Active workforce
+    description: Count of employees with worker_status Active
+    cypher_key: active_headcount
+    aliases:
+      - how many active employees
+      - active workforce
+      - total active headcount
+
+  - id: vacancies_summary
+    label: Open positions
+    description: Total vacant positions and top department by vacancies
+    cypher_key: vacancies_summary
+    aliases:
+      - open positions
+      - vacant positions
+      - which department has the most vacant
+
+  - id: managers_over_span
+    label: Managers overloaded
+    description: Managers with more current direct reports than the span threshold
+    cypher_key: managers_over_span
+    aliases:
+      - managers over the span threshold
+      - overloaded managers
+      - largest span of control
+      - managers with more than five
+
+  - id: managers_zero_reports
+    label: Empty manager roles
+    description: Management-titled employees with zero current direct reports
+    cypher_key: managers_zero_reports
+    aliases:
+      - managers with no direct reports
+      - managers with zero reports
+      - empty manager roles
+
+  - id: salary_by_grade
+    label: Pay by grade
+    description: Average base salary by grade
+    cypher_key: salary_by_grade
+    aliases:
+      - average base salary by grade
+      - average salary by grade
+      - pay by grade
+
+  - id: pay_period_coverage
+    label: Payroll coverage
+    description: Employees paid per pay period (by pay group)
+    cypher_key: pay_period_coverage
+    aliases:
+      - pay periods
+      - pay period
+      - what is pay period
+      - what is a pay period
+      - how many employees were paid
+      - payroll coverage
+
+  - id: overtime_top_departments
+    label: Overtime hotspots
+    description: Departments with highest aggregate overtime hours
+    cypher_key: overtime_top_departments
+    aliases:
+      - highest overtime
+      - overtime by department
+      - departments with the most overtime
+      - departments have the highest overtime
+      - highest overtime hours
+
+  - id: timecard_exceptions
+    label: Timecard risk
+    description: Count of exception-flagged timecards
+    cypher_key: timecard_exceptions
+    aliases:
+      - exception-flagged timecards
+      - exception timecards
+      - timecard exceptions
+
+  - id: period_drivers
+    label: Why this month
+    description: >
+      Month-over-month drivers for gross pay, people paid, overtime, and
+      exceptions, plus pay-group share and top pay elements for the selected month.
+      Served by GET /api/metrics/period-drivers (not Ask AI fixed Cypher).
+    cypher_key: null
+    aliases: []
+
+tabs:
+  workforce:
+    kpis: [headcount_by_job_family, vacancies_top10, position_status_mix]
+  organization:
+    kpis: [divisions_by_legal_entity, managers_over_span_list, managers_zero_reports_list]
+  compensation:
+    kpis: [salary_by_grade, compensation_variance, range_salary_changes]
+  payroll:
+    kpis: [pay_period_coverage, top_pay_element, negative_net_pay]
+  time:
+    kpis: [overtime_top_departments, timecard_exceptions, avg_hours_per_period, fmla_approved]
+  talent:
+    tier: 2
+    kpis: [rating_by_job_family, top_skills_high_performers, medical_enrollment_pct, terminated_rehired]
+
+suggested_questions:
+  # Prefer GraphRAG discriminators: active vs all; highest/most vs fewest/lowest
+  - How many employees are in the Engineering job family?
+  - How many active employees are in the Engineering job family?
+  - What is the headcount in Finance?
+  - List job families with more than 50 active employees.
+  - What is the highest pay this year for Engineering employees?
+  - What is the total gross pay this year for Engineering?
+  - How many active and inactive employees are in each job family?
+  - Show active versus inactive headcount by department.
+  - How many terminated and on leave employees are in each department? Sort highest to lowest.
+  - What is the headcount by department?
+  - Which departments have the largest workforce?
+  - Which department has the most open vacant positions?
+  - Which department has the fewest open vacant positions?
+  - List the divisions under each legal entity.
+  - Which managers are over the span threshold?
+  - Which managers have no direct reports?
+  - What is the average base salary by grade?
+  - What is a pay period?
+  - How many job families are there, and what are they?
+  - Which pay periods exist and how many employees were paid in each?
+  - Which departments have the highest overtime hours?
+  - Which departments have the lowest overtime hours?
+  - How many exception-flagged timecards exist?
+  - Which employees terminated and were rehired?
+  - How many people were rehired after termination?
+  - How many employees got rehired?
+  - Which employees terminated and were rehired, and in which department did rehiring happen?
+  - Who got terminated this year?
+  - How many terminations this month?
+  - Who was hired this month?
+  - How many new hires this year?
+  - How many employees are on approved FMLA leave?
+  - What is the leave period?
+  - What percentage of employees are enrolled in a medical benefit plan?
+  - What is the average performance rating by job family?
+  - Which skills are most common among top-rated employees?
+
+glossary_aliases:
+  - what is a pay period
+  - what is pay period
+  - pay period
+  - leave period
+  - what is the leave period
+  - what is leave
+  - explain overtime
+  - what is overtime
+  - what is headcount
+  - what is a vacancy
+  - how many job families
+  - job families
+  - what are the job families
+  - what is the gross pay
+  - gross pay for this month
+  - total gross pay
+
+tier2_questions:
+  - What is the average performance rating by job family?
+  - Which skills are most common among top-rated employees?
+  - What percentage of employees are enrolled in a medical benefit plan?
+
+# Documented for Phase 2 — not implemented in the current dashboard.
+roadmap_later:
+  - time_to_fill_days
+  - vacancy_rate
+  - attrition_rate
+  - ot_as_pct_of_gross
+  - cost_per_fte
+  - median_p90_span
+  - exception_rate_per_100_cards
+  - payroll_element_bridge_mom

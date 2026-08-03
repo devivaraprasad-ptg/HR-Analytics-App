@@ -1,0 +1,22 @@
+# Context is hr_project/HR (repo package root)
+.git
+.venv
+venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+data/
+dist/
+*.whl
+infra/cdk.out
+.cdk.staging
+phase5/web/node_modules
+phase5/web/dist
+phase5/.env
+.env
+*.md
+tests/
+phase1/
+phase2/
+docs/

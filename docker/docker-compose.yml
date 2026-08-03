@@ -1,0 +1,101 @@
+# HR Analytics — Neo4j + FastAPI + React UI (local Docker Desktop or AWS EC2)
+#
+# Prerequisites:
+#   1) Gold CSVs exported: python -m phase3.jobs.run_export_pilot --tier 1
+#   2) Neo4j volume loaded once:
+#        .\phase3\load\load_local_docker.ps1 -Password "change-me-local"
+#      (or bash phase3/load/load_local_docker.sh --password change-me-local)
+#   3) Stop the standalone Neo4j container before compose (compose owns it):
+#        docker rm -f hr-neo4j-pilot
+#
+# Start:
+#   docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --build
+#
+# UI:  http://localhost:8080
+# API: http://localhost:8001/api/health
+# Neo4j Browser: http://localhost:7474
+
+name: hr-analytics
+
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: hr-neo4j-pilot
+    ports:
+      - "${NEO4J_HTTP_PORT:-7474}:7474"
+      - "${NEO4J_BOLT_PORT:-7687}:7687"
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-change-me-local}
+      # Do not set NEO4J_PASSWORD — Neo4j maps NEO4J_* into neo4j.conf and rejects PASSWORD.
+      HEALTHCHECK_PASSWORD: ${NEO4J_PASSWORD:-change-me-local}
+    volumes:
+      # External volume name comes from NEO4J_VOLUME_NAME (default hr_neo4j_pilot_data)
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$$HEALTHCHECK_PASSWORD\" 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 40s
+    networks:
+      - hrnet
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/api/Dockerfile
+    image: hr-analytics-api:latest
+    container_name: hr-analytics-api
+    ports:
+      - "${PHASE5_API_PORT:-8001}:8001"
+    environment:
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-change-me-local}
+      PHASE5_API_PORT: "8001"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://127.0.0.1:5173}
+      AWS_REGION: ${AWS_REGION:-us-west-2}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-west-2}
+      # Host SSO profile (no access keys in .env). Requires aws sso login on the host.
+      AWS_PROFILE: ${AWS_PROFILE:-}
+      # Prefer shared config/SSO cache over empty access-key env vars.
+      AWS_SDK_LOAD_CONFIG: "1"
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-us.anthropic.claude-haiku-4-5-20251001-v1:0}
+      BEDROCK_EMBEDDING_MODEL_ID: ${BEDROCK_EMBEDDING_MODEL_ID:-amazon.titan-embed-text-v2:0}
+      BEDROCK_EMBEDDING_DIMENSIONS: ${BEDROCK_EMBEDDING_DIMENSIONS:-1024}
+      PHASE4A_VECTOR_INDEX: ${PHASE4A_VECTOR_INDEX:-performance_review_embedding}
+    volumes:
+      # Mount host AWS SSO/config (read-only). Set AWS_CONFIG_DIR in docker/.env.
+      # Windows example: AWS_CONFIG_DIR=C:/Users/YOU/.aws
+      - ${AWS_CONFIG_DIR:?Set AWS_CONFIG_DIR in docker/.env to your host .aws folder}:/root/.aws:ro
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    networks:
+      - hrnet
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/web/Dockerfile
+    image: hr-analytics-web:latest
+    container_name: hr-analytics-web
+    ports:
+      - "${PHASE5_UI_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - hrnet
+    restart: unless-stopped
+
+networks:
+  hrnet:
+    driver: bridge
+
+volumes:
+  neo4j_data:
+    external: true
+    name: ${NEO4J_VOLUME_NAME:-hr_neo4j_pilot_data}

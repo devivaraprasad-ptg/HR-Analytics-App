@@ -1,0 +1,222 @@
+relationships:
+  - type: HAS_DIVISION
+    tier: 1
+    from_label: LegalEntity
+    to_label: Division
+    source: dimensions/division
+    start_field: legal_entity_id
+    end_field: division_id
+
+  - type: HAS_DEPARTMENT
+    tier: 1
+    from_label: Division
+    to_label: Department
+    source: dimensions/department
+    start_field: division_id
+    end_field: dept_id
+
+  - type: LOCATED_AT
+    tier: 1
+    from_label: Department
+    to_label: Location
+    source: dimensions/department
+    start_field: dept_id
+    end_field: location_id
+
+  - type: HAS_PROFILE
+    tier: 1
+    from_label: JobFamily
+    to_label: JobProfile
+    source: dimensions/job_profile
+    start_field: job_family_id
+    end_field: job_code
+
+  - type: CLASSIFIED_AS
+    tier: 1
+    from_label: Position
+    to_label: JobProfile
+    source: dimensions/position
+    start_field: position_id
+    end_field: job_code
+
+  - type: BELONGS_TO
+    tier: 1
+    from_label: Position
+    to_label: Department
+    source: dimensions/position
+    start_field: position_id
+    end_field: dept_id
+
+  - type: GRADED_AT
+    tier: 1
+    from_label: Position
+    to_label: Grade
+    source: dimensions/position
+    start_field: position_id
+    end_field: grade_id
+
+  - type: HAS_EMPLOYMENT
+    tier: 1
+    from_label: Person
+    to_label: Employee
+    source: dimensions/employee
+    start_field: person_id
+    end_field: employment_id
+
+  - type: HAS_ASSIGNMENT
+    tier: 1
+    from_label: Employee
+    to_label: Assignment
+    source: dimensions/assignment
+    start_field: employment_id
+    end_field: assignment_id
+
+  - type: FOR_POSITION
+    tier: 1
+    from_label: Assignment
+    to_label: Position
+    source: dimensions/assignment
+    start_field: assignment_id
+    end_field: position_id
+
+  - type: REPORTS_TO
+    tier: 1
+    from_label: Assignment
+    to_label: Employee
+    source: dimensions/assignment
+    start_field: assignment_id
+    end_field: manager_employment_id
+    edge_properties:
+      effective_start: effective_start_date
+      effective_end: effective_end_date
+    filter_not_null: manager_employment_id
+
+  - type: HAS_COMPENSATION
+    tier: 1
+    from_label: Employee
+    to_label: CompensationRecord
+    source: dimensions/compensation
+    start_field: employment_id
+    end_field: comp_id
+
+  - type: MEMBER_OF
+    tier: 1
+    from_label: Employee
+    to_label: PayGroup
+    source: dimensions/employee
+    start_field: employment_id
+    end_field: paygroup_id
+
+  - type: HAS_PERIOD
+    tier: 1
+    from_label: PayGroup
+    to_label: PayPeriod
+    source: dimensions/pay_period
+    start_field: paygroup_id
+    end_field: pay_period_id
+
+  - type: HAS_PAYROLL_SUMMARY
+    tier: 1
+    from_label: Employee
+    to_label: PayrollSummary
+    source: payroll_summary
+    start_field: employment_id
+    end_field: summary_id
+
+  - type: FOR_PERIOD
+    tier: 1
+    from_label: PayrollSummary
+    to_label: PayPeriod
+    source: payroll_summary
+    start_field: summary_id
+    end_field: pay_period_id
+    file_suffix: payroll
+
+  - type: INCLUDES_ELEMENT
+    tier: 1
+    from_label: PayrollSummary
+    to_label: PayElement
+    source: payroll_summary_element
+    start_field: summary_id
+    end_field: pay_element_code
+    edge_properties:
+      amount: amount
+    join:
+      table: payroll_summary
+      join_on: [employment_id, pay_period_id]
+      bring: summary_id
+
+  - type: ASSIGNED_SCHEDULE
+    tier: 1
+    from_label: Employee
+    to_label: Schedule
+    source: bronze_kronos_schedule
+    start_field: employment_id
+    end_field: schedule_id
+
+  - type: HAS_TIMECARD
+    tier: 1
+    from_label: Employee
+    to_label: TimecardSummary
+    source: timecard_summary
+    start_field: employment_id
+    end_field: timecard_id
+
+  - type: FOR_PERIOD
+    tier: 1
+    from_label: TimecardSummary
+    to_label: PayPeriod
+    source: timecard_summary
+    start_field: timecard_id
+    end_field: pay_period_id
+    file_suffix: timecard
+
+  - type: REQUESTED_LEAVE
+    tier: 1
+    from_label: Employee
+    to_label: AbsenceRequest
+    source: dimensions/absence_request
+    start_field: employment_id
+    end_field: leave_id
+
+  - type: REVIEWED_IN
+    tier: 2
+    from_label: Employee
+    to_label: PerformanceReview
+    source: dimensions/performance_review
+    start_field: employment_id
+    end_field: review_id
+
+  - type: HAS_GOAL
+    tier: 2
+    from_label: Employee
+    to_label: Goal
+    source: dimensions/goal
+    start_field: employment_id
+    end_field: goal_id
+
+  - type: HAS_SKILL
+    tier: 2
+    from_label: Employee
+    to_label: Skill
+    source: dimensions/employee_skill
+    start_field: employment_id
+    end_field: skill_id
+    edge_properties:
+      proficiency: proficiency
+
+  - type: ENROLLED_IN
+    tier: 2
+    from_label: Employee
+    to_label: BenefitEnrollment
+    source: dimensions/benefit_enrollment
+    start_field: employment_id
+    end_field: enrollment_id
+
+  - type: FOR_PLAN
+    tier: 2
+    from_label: BenefitEnrollment
+    to_label: BenefitPlan
+    source: dimensions/benefit_enrollment
+    start_field: enrollment_id
+    end_field: plan_id

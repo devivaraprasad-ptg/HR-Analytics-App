@@ -1,0 +1,4 @@
+scale: full
+bronze_dir: data/bronze
+silver_dir: data/silver
+pipeline_version: local-dev

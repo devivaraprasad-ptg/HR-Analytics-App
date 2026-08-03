@@ -1,0 +1,15 @@
+{
+  "recorded_at": "2026-07-20",
+  "scale": "pilot",
+  "tier": 1,
+  "bedrock_model_id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+  "total": 25,
+  "passed": 22,
+  "tier1_passed": 22,
+  "tier1_pass_bar": 20,
+  "overall_pass": true,
+  "failed_ids": [6, 9, 12],
+  "latency_ms": { "min": 2326, "avg": 4767, "max": 10312 },
+  "full_report_path": "data/gold/scale=pilot/graphrag_regression_report.json",
+  "command": "python -m phase3.graphrag.run_regression --scale pilot --tier 1"
+}

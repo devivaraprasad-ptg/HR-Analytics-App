@@ -1,0 +1,13 @@
+scale: pilot
+employee_count: 3000
+years_of_history: 2
+pay_frequency: biweekly
+seed: 42
+mismatch_rate: 0.10
+rehire_rate: 0.03
+assignments_per_employee_min: 2
+assignments_per_employee_max: 3
+use_spark_facts: false
+output_dir: data/bronze
+bronze_bucket: hr-poc-bronze-061051234909
+aws_region: us-west-2

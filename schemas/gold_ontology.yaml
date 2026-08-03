@@ -1,0 +1,62 @@
+# Gold ontology — Section 5 source of truth (canonical IDs before source prefixes)
+
+nodes:
+  tier1_org:
+    LegalEntity: [legal_entity_id, name, country]
+    Division: [division_id, name, legal_entity_id]
+    Department: [dept_id, name, cost_center, division_id, location_id]
+    Location: [location_id, site_name, city, region, country]
+    JobFamily: [job_family_id, name]
+    JobProfile: [job_code, title, flsa_status, job_family_id]
+    Position: [position_id, status, dept_id, job_code, grade_id]
+    Grade: [grade_id, name, min_salary, max_salary]
+  tier1_employment:
+    Person: [person_id, gender_category, birth_year_bucket]
+    Employee: [employment_id, person_id, hire_date, termination_date, employee_type, worker_status, paygroup_id]
+    Assignment: [assignment_id, employment_id, position_id, manager_employment_id, effective_start_date, effective_end_date, is_current]
+    CompensationRecord: [comp_id, employment_id, effective_date, base_salary, currency, comp_type]
+  tier1_payroll:
+    PayGroup: [paygroup_id, name, pay_frequency, country]
+    PayPeriod: [pay_period_id, paygroup_id, start_date, end_date, pay_date]
+    PayElement: [pay_element_code, description, category, taxable_flag]
+  tier1_time:
+    Schedule: [schedule_id, pattern_name, expected_weekly_hours]
+    AbsenceRequest: [leave_id, employment_id, leave_type, start_date, end_date, status, hours]
+  tier2:
+    PerformanceReview: [review_id, employment_id, review_date, overall_rating, review_text]
+    Goal: [goal_id, employment_id, description, status]
+    Skill: [skill_id, skill_name, category]
+    EmployeeSkill: [employment_id, skill_id, proficiency]
+    BenefitPlan: [plan_id, plan_name, plan_type]
+    BenefitEnrollment: [enrollment_id, employment_id, plan_id, effective_date, coverage_tier]
+
+relationships:
+  - "LegalEntity -[:HAS_DIVISION]-> Division"
+  - "Division -[:HAS_DEPARTMENT]-> Department"
+  - "Department -[:LOCATED_AT]-> Location"
+  - "JobFamily -[:HAS_PROFILE]-> JobProfile"
+  - "Position -[:CLASSIFIED_AS]-> JobProfile"
+  - "Position -[:BELONGS_TO]-> Department"
+  - "Position -[:GRADED_AT]-> Grade"
+  - "Person -[:HAS_EMPLOYMENT]-> Employee"
+  - "Employee -[:HAS_ASSIGNMENT]-> Assignment"
+  - "Assignment -[:FOR_POSITION]-> Position"
+  - "Assignment -[:REPORTS_TO]-> Employee"
+  - "Employee -[:HAS_COMPENSATION]-> CompensationRecord"
+  - "Employee -[:MEMBER_OF]-> PayGroup"
+  - "PayGroup -[:HAS_PERIOD]-> PayPeriod"
+  - "Employee -[:ASSIGNED_SCHEDULE]-> Schedule"
+  - "Employee -[:REQUESTED_LEAVE]-> AbsenceRequest"
+  - "Employee -[:REVIEWED_IN]-> PerformanceReview"
+  - "Employee -[:HAS_GOAL]-> Goal"
+  - "Employee -[:HAS_SKILL]-> Skill"
+  - "Employee -[:ENROLLED_IN]-> BenefitEnrollment"
+  - "BenefitEnrollment -[:FOR_PLAN]-> BenefitPlan"
+
+lakehouse_only:
+  - time_punch
+  - payroll_transaction
+
+graph_summaries:
+  - TimecardSummary
+  - PayrollSummary

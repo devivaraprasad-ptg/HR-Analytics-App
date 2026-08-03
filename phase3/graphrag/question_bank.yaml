@@ -1,0 +1,190 @@
+questions:
+  - id: 1
+    tier: 1
+    question: How many employees are in the Engineering job family?
+    expected_shape: count_greater_than_zero
+    expected_cypher_contains:
+      - worker_status
+      - Active
+
+  - id: 2
+    tier: 1
+    question: Which department has the most open vacant positions?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - DESC
+
+  - id: 3
+    tier: 1
+    question: List the divisions under the first legal entity in the graph.
+    expected_shape: non_empty_result
+
+  - id: 4
+    tier: 1
+    question: How many assignments does a typical employee have?
+    expected_shape: count_greater_than_zero
+
+  - id: 5
+    tier: 1
+    question: Which job families have the highest number of employees in management-titled positions?
+    expected_shape: non_empty_result
+
+  - id: 6
+    tier: 1
+    question: Who currently reports to managers with the largest span of control?
+    expected_shape: non_empty_result
+
+  - id: 7
+    tier: 1
+    question: Which managers have more than five direct reports in current assignments?
+    expected_shape: non_empty_result
+
+  - id: 8
+    tier: 1
+    question: What is the average base salary by grade?
+    expected_shape: non_empty_result
+
+  - id: 9
+    tier: 1
+    question: Which departments show compensation variance within the same grade?
+    expected_shape: non_empty_result
+
+  - id: 10
+    tier: 1
+    question: How many employees had a salary change in the last year?
+    expected_shape: count_greater_than_zero
+
+  - id: 11
+    tier: 1
+    question: What was total gross pay in the most recent pay period?
+    expected_shape: numeric_sum
+
+  - id: 12
+    tier: 1
+    question: Which pay element contributes the most to gross pay overall?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - INCLUDES_ELEMENT
+
+  - id: 13
+    tier: 1
+    question: Are there employees with zero or negative net pay?
+    expected_shape: any_result
+
+  - id: 14
+    tier: 1
+    question: Which departments have the highest aggregate overtime hours?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - DESC
+
+  - id: 15
+    tier: 1
+    question: How many exception-flagged timecards exist?
+    expected_shape: count_greater_than_zero
+    expected_cypher_contains:
+      - exception_flag
+
+  - id: 16
+    tier: 1
+    question: What is the average total hours per pay period across all employees?
+    expected_shape: numeric_avg
+
+  - id: 17
+    tier: 1
+    question: How many employees are on approved FMLA leave?
+    expected_shape: any_result
+
+  # Near-duplicate discrimination pairs (must not collapse into sibling Cypher)
+  - id: 18
+    tier: 1
+    question: How many active employees are in the Engineering job family?
+    expected_shape: count_greater_than_zero
+    expected_cypher_contains:
+      - worker_status
+      - Active
+
+  - id: 19
+    tier: 1
+    question: Which department has the fewest open vacant positions?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - ASC
+
+  - id: 20
+    tier: 1
+    question: Which departments have the lowest aggregate overtime hours?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - ASC
+
+  - id: 21
+    tier: 1
+    question: What is the company gross pay for this year?
+    expected_shape: numeric_sum
+    expected_cypher_contains:
+      - ".year"
+    expected_cypher_excludes:
+      - ".month"
+
+  - id: 22
+    tier: 2
+    question: What is the average performance rating by job family?
+    expected_shape: non_empty_result
+
+  - id: 23
+    tier: 2
+    question: Which skills are most common among top-rated employees?
+    expected_shape: non_empty_result
+
+  - id: 24
+    tier: 2
+    question: What percentage of employees are enrolled in a medical benefit plan?
+    expected_shape: numeric_pct
+
+  - id: 25
+    tier: 1
+    question: Which job families have the highest promotion rate into management positions?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - effective_start_date
+      - JobFamily
+
+  - id: 26
+    tier: 1
+    question: Which managers have the largest span of control, and how has that changed over the last year?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - REPORTS_TO
+      - effective_start
+
+  - id: 27
+    tier: 1
+    question: How many people were rehired after termination?
+    expected_shape: count_greater_than_zero
+    expected_cypher_contains:
+      - HAS_EMPLOYMENT
+      - Terminated
+
+  - id: 28
+    tier: 1
+    question: Which employees terminated and were rehired, and in which department did rehiring happen?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - HAS_EMPLOYMENT
+      - BELONGS_TO
+
+  - id: 29
+    tier: 1
+    question: Where are attendance issues or timecard exceptions concentrated?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - exception_flag
+
+  - id: 30
+    tier: 2
+    question: What is the average performance rating by department?
+    expected_shape: non_empty_result
+    expected_cypher_contains:
+      - Department
+      - PerformanceReview

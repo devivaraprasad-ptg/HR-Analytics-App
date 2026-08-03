@@ -1,0 +1,215 @@
+[Title] AWS + Neo4j GraphRAG Platform for HR Analytics
+Technical Build Requirements & Specification — HR / Payroll / Time & Attendance AI-Ready Data Pipeline (Track A: AWS) — Enterprise-Scale Edition (80K–100K Employees)
+[Heading1] 1. Purpose & Background
+This document specifies the requirements to design and build a working, end-to-end data and AI platform on AWS at enterprise scale: 80,000–100,000 synthetic employee records with multi-year effective-dated history, shaped like real enterprise extracts (PeopleSoft/Workday-style HR, Kronos-style time clock data, and ADP-style payroll transactions).
+The data is transformed through a medallion pipeline, modeled as a detailed, tiered ontology in a Neo4j knowledge graph, and exposed through both semantic (vector) search and graph-grounded natural-language question answering (GraphRAG). This revision replaces the earlier pilot-scale (500–2,000 employee) version of this exercise with a full enterprise-scale build and a substantially more detailed ontology covering organizational hierarchy, job architecture, effective-dated employment history, compensation history, and time/payroll summarization.
+The exercise is intended as a hands-on proof of concept using synthetic data only. No real employee or client data should be used at any stage. The resulting architecture, ontology, and code pattern should be reusable as a reference for client engagements involving HR/HCM modernization, MDM, and AI-readiness assessments at real enterprise scale.
+[Heading1] 2. Objectives & Definition of Done
+[ListParagraph] Generate synthetic HR, Time & Attendance, and Payroll data at a target scale of 80,000–100,000 employees, with 2 years of realistic effective-dated history (hires, promotions, transfers, terminations, and a small percentage of rehires).
+[ListParagraph] Validate the pipeline end to end on a pilot-scale subset first (approx. 2,000–5,000 employees), then scale up to full volume — do not attempt full-scale generation before the pipeline logic is proven correct.
+[ListParagraph] Implement the full tiered ontology (Section 5): organizational hierarchy, job architecture, effective-dated employment/assignment history, compensation history, payroll summaries, time & attendance summaries, leave, performance, and skills.
+[ListParagraph] Apply the correct graph-modeling principle throughout: high-volume transactional facts (raw time punches, individual payroll transaction lines) remain in the lakehouse fact layer at full grain; the knowledge graph holds entities, relationships, and appropriately aggregated summaries — see Section 5.9.
+[ListParagraph] Cleanse, conform, and resolve entities across the three simulated source systems at full data volume using distributed (Spark/Glue) processing.
+[ListParagraph] Bulk-load the resulting ontology into Neo4j using an import method appropriate for millions of nodes and tens of millions of relationships (see Section 7, Phase 3).
+[ListParagraph] Enable semantic (vector) search over unstructured HR text (performance review comments) at full corpus scale (~150,000–200,000 reviews).
+[ListParagraph] Implement a GraphRAG question-answering layer using Amazon Bedrock and the Neo4j graph, capable of answering multi-hop natural language questions — including questions that traverse the richer ontology (e.g., promotion velocity by job family, span-of-control analysis, compensation compression across grades) — with an explainable, traceable query trail.
+[ListParagraph] Deliver a simple working front end and document query performance at scale.
+[ListParagraph] Produce documentation sufficient for another engineer to redeploy the environment from scratch, including realistic sizing/cost guidance at this data volume.
+Definition of Done: a working demo, running against the full 80K–100K employee graph, where a user can type a natural-language HR question — including one requiring a multi-hop traversal across the extended ontology (e.g. “Which job families have the highest promotion rate into management positions?”) — into the front end and receive a correct, graph-grounded answer within an acceptable response time, with the underlying Cypher query visible for explainability.
+[Heading1] 3. Scope
+[Heading2] In Scope
+[ListParagraph] Synthetic data generation at 80,000–100,000 employee scale, built and validated first on a pilot subset (2,000–5,000 employees).
+[ListParagraph] Full medallion pipeline: Bronze (S3) → Silver (distributed cleansing/entity resolution/aggregation) → Gold (Neo4j knowledge graph), sized for tens of millions of source rows.
+[ListParagraph] The full tiered ontology defined in Section 5 (Tier 1 core, Tier 2 extended).
+[ListParagraph] Vector search over the full performance review corpus.
+[ListParagraph] GraphRAG Q&A layer using Amazon Bedrock foundation models, tested against a question bank that exercises the richer ontology.
+[ListParagraph] A minimal front-end application (Streamlit or React + Lambda).
+[ListParagraph] Basic performance benchmarking of graph queries and bulk load times at full scale.
+[Heading2] Out of Scope
+[ListParagraph] Any real employee, client, or production data.
+[ListParagraph] Production-grade high availability, disaster recovery, or multi-region deployment.
+[ListParagraph] Integration with actual PeopleSoft/Workday/Kronos/ADP systems or APIs.
+[ListParagraph] Formal security/compliance certification (though baseline good practice is required — see Section 8).
+[ListParagraph] Real-time/streaming ingestion — batch generation and load is sufficient for this exercise.
+[Heading1] 4. Solution Architecture
+Data flows in one direction through the pipeline: synthetic source files land in S3 at scale, are cleansed, conformed, and aggregated via distributed Spark processing (AWS Glue), bulk-loaded into Neo4j as an ontology-backed graph, embedded for vector search, and served through a Bedrock-powered GraphRAG layer to a front-end application. High-volume raw facts (punches, payroll transaction lines) stay in the lakehouse and are never individually loaded into the graph — see Section 5.9.
+Flow: Synthetic CSV/Parquet (Spark-generated for high-volume tables) → S3 (Bronze) → AWS Glue (PySpark, Silver: cleanse/conform/aggregate) → Neo4j (Gold: ontology-backed graph, bulk-loaded) → Amazon Bedrock + neo4j-graphrag-python (GraphRAG layer) → Streamlit/React front end.
+[Heading2] Component Map
+--- TABLE ---
+Layer || AWS / Neo4j Component || Purpose
+Bronze (raw landing) || Amazon S3 (Parquet for high-volume tables, CSV for small dimension tables) || Stores synthetic extracts, partitioned by simulated source system and date
+Silver (cleanse/conform/aggregate) || AWS Glue (PySpark), sized with sufficient DPUs/workers for tens of millions of rows || Standardizes identifiers, resolves duplicate entities, aggregates raw punches/transactions into period-level summaries
+Gold – Knowledge Graph || Neo4j AuraDB Professional (or self-hosted on a sized EC2 instance) — free tier is not sufficient at this scale || Ontology-backed graph store, bulk-loaded via neo4j-admin import
+Vector store || Neo4j native vector index (or Amazon OpenSearch Serverless) || Semantic search over ~150K–200K performance review records
+LLM / orchestration || Amazon Bedrock (embedding + chat models) + neo4j-graphrag-python || Text2Cypher translation, answer generation, grounding
+Front end || Streamlit app or React + AWS Lambda API || User-facing Q&A interface, with query latency displayed for transparency
+--- END TABLE ---
+[Heading1] 5. Data Model & Ontology Specification
+This ontology replaces the earlier flat Employee/Department/Position model with a tiered, enterprise-grade structure modeled on real PeopleSoft/Workday/Kronos/ADP domain concepts. Tier 1 (Core) must be fully implemented; Tier 2 (Extended) is expected but may be phased in after Tier 1 is validated at scale.
+[Heading2] 5.1 Organizational & Job Structure (Tier 1 — Core)
+[ListParagraph] LegalEntity — legal_entity_id, name, country. The top of the corporate hierarchy (support 3–5 legal entities to simulate a multi-entity organization).
+[ListParagraph] Division — division_id, name. Rolls up to LegalEntity.
+[ListParagraph] Department — dept_id, name, cost_center. Rolls up to Division (this replaces the flat, standalone Department used in the pilot-scale version).
+[ListParagraph] Location — location_id, site_name, city, region, country.
+[ListParagraph] JobFamily — job_family_id, name (e.g., “Engineering”, “Finance”, “Operations”).
+[ListParagraph] JobProfile — job_code, title, flsa_status (exempt/non-exempt). Distinct from Position: a JobProfile is a classification (“Senior Data Engineer”); a Position is a specific budgeted seat.
+[ListParagraph] Position — position_id, status (budgeted/filled/vacant). Links to Department, JobProfile, and Grade.
+[ListParagraph] Grade — grade_id, name, min_salary, max_salary. The compensation band associated with a Position.
+[Heading2] 5.2 Employment & Compensation (Tier 1 — Core)
+[ListParagraph] Person — person_id, gender_category, birth_year_bucket. Represents a human being independent of any specific employment — supports rehire scenarios where one Person has multiple Employee records over time. Demographic attributes are synthetic categorical buckets to support pay-equity style analytics, never real PII.
+[ListParagraph] Employee — employment_id, hire_date, termination_date, employee_type (FT/PT/Contingent), worker_status (Active/On Leave/Terminated). One Employee record per employment spell.
+[ListParagraph] Assignment — assignment_id, effective_start_date, effective_end_date, is_current. The critical addition versus the pilot-scale ontology: this effective-dated record captures every promotion, transfer, and org change over an employee's tenure, rather than overwriting a single current-state row. Average 2–3 assignments per employee over 2 years is a realistic target.
+[ListParagraph] CompensationRecord — comp_id, effective_date, base_salary, currency, comp_type (base/bonus/equity). Salary history, effective-dated in the same style as Assignment — never a single mutable salary field.
+[Heading2] 5.3 Payroll Structure (Tier 1 — Core)
+[ListParagraph] PayGroup — paygroup_id, name, pay_frequency (weekly/biweekly/monthly), country.
+[ListParagraph] PayPeriod — pay_period_id, start_date, end_date, pay_date. Linked to a PayGroup's calendar.
+[ListParagraph] PayElement — pay_element_code, description, category (earning/deduction/tax), taxable_flag.
+[ListParagraph] PayrollSummary — summary_id, pay_period_id, gross_pay, net_pay. One record per employee per pay period, aggregated from the raw payroll transaction lines. This is the node that goes into the graph — see Section 5.9 for why individual transaction lines do not.
+[Heading2] 5.4 Time, Attendance & Leave (Tier 1 — Core)
+[ListParagraph] Schedule — schedule_id, pattern_name, expected_weekly_hours.
+[ListParagraph] TimecardSummary — timecard_id, pay_period_id, total_hours, overtime_hours, exception_flag. One record per employee per pay period, aggregated from raw time punches. As with PayrollSummary, this is the graph-resident node; raw punches are lakehouse-only (Section 5.9).
+[ListParagraph] AbsenceRequest — leave_id, leave_type (PTO/Sick/FMLA/etc.), start_date, end_date, status, hours.
+[Heading2] 5.5 Performance & Skills (Tier 2 — Extended)
+[ListParagraph] PerformanceReview — review_id, review_date, overall_rating, review_text (unstructured — the vector-search corpus).
+[ListParagraph] Goal — goal_id, description, status.
+[ListParagraph] Skill — skill_id, skill_name, category. A shared catalog (~100–200 distinct skills).
+[ListParagraph] BenefitPlan — plan_id, plan_name, plan_type (medical/dental/retirement/etc.).
+[ListParagraph] BenefitEnrollment — enrollment_id, effective_date, coverage_tier.
+[Heading2] 5.6 Relationships
+[Heading3] Organizational & job structure
+[ListParagraph] (LegalEntity)-[:HAS_DIVISION]->(Division)
+[ListParagraph] (Division)-[:HAS_DEPARTMENT]->(Department)
+[ListParagraph] (Department)-[:LOCATED_AT]->(Location)
+[ListParagraph] (JobFamily)-[:HAS_PROFILE]->(JobProfile)
+[ListParagraph] (Position)-[:CLASSIFIED_AS]->(JobProfile)
+[ListParagraph] (Position)-[:BELONGS_TO]->(Department)
+[ListParagraph] (Position)-[:GRADED_AT]->(Grade)
+[Heading3] Employment & compensation
+[ListParagraph] (Person)-[:HAS_EMPLOYMENT]->(Employee)
+[ListParagraph] (Employee)-[:HAS_ASSIGNMENT]->(Assignment)
+[ListParagraph] (Assignment)-[:FOR_POSITION]->(Position)
+[ListParagraph] (Assignment)-[:REPORTS_TO {effective_start, effective_end}]->(Employee)  — the manager relationship, effective-dated on the edge itself so org-chart history can be reconstructed at any point in time
+[ListParagraph] (Employee)-[:HAS_COMPENSATION]->(CompensationRecord)
+[Heading3] Payroll and time/attendance
+[ListParagraph] (Employee)-[:MEMBER_OF]->(PayGroup)
+[ListParagraph] (PayGroup)-[:HAS_PERIOD]->(PayPeriod)
+[ListParagraph] (Employee)-[:HAS_PAYROLL_SUMMARY]->(PayrollSummary)
+[ListParagraph] (PayrollSummary)-[:FOR_PERIOD]->(PayPeriod)
+[ListParagraph] (PayrollSummary)-[:INCLUDES_ELEMENT {amount}]->(PayElement)
+[ListParagraph] (Employee)-[:ASSIGNED_SCHEDULE]->(Schedule)
+[ListParagraph] (Employee)-[:HAS_TIMECARD]->(TimecardSummary)
+[ListParagraph] (TimecardSummary)-[:FOR_PERIOD]->(PayPeriod)
+[ListParagraph] (Employee)-[:REQUESTED_LEAVE]->(AbsenceRequest)
+[Heading3] Performance & skills (Tier 2)
+[ListParagraph] (Employee)-[:REVIEWED_IN]->(PerformanceReview)
+[ListParagraph] (Employee)-[:HAS_GOAL]->(Goal)
+[ListParagraph] (Employee)-[:HAS_SKILL {proficiency}]->(Skill)
+[ListParagraph] (Employee)-[:ENROLLED_IN]->(BenefitEnrollment)
+[ListParagraph] (BenefitEnrollment)-[:FOR_PLAN]->(BenefitPlan)
+[Heading2] 5.7 Data Volume Targets
+Illustrative estimates assuming 90,000 employees and 2 years of biweekly-pay history. Treat as a starting configuration — the generator should expose employee count, years of history, and pay frequency as parameters.
+--- TABLE ---
+Entity / Table || Approx. Volume || Graph or Lakehouse-only?
+Person || ~95,000 || Graph
+Employee (employment records) || ~97,000 (incl. rehires) || Graph
+Assignment || ~230,000 || Graph
+CompensationRecord || ~200,000 || Graph
+Position || ~60,000 || Graph
+Department / Division / LegalEntity / Location || ~800 / ~40 / ~5 / ~150 || Graph
+JobProfile / JobFamily / Grade || ~500 / ~40 / ~25 || Graph
+PayGroup / PayPeriod / PayElement || ~10 / ~52 / ~30 || Graph
+PayrollSummary || ~4,680,000 (90K × 52 periods) || Graph
+Raw payroll transaction lines || ~28,000,000 || Lakehouse only
+TimecardSummary || ~4,680,000 || Graph
+Raw time punches || ~93,600,000 || Lakehouse only
+AbsenceRequest || ~270,000 || Graph
+PerformanceReview || ~180,000 || Graph (+ vector index)
+Skill catalog / EmployeeSkill edges || ~150 / ~450,000 || Graph
+BenefitPlan / BenefitEnrollment || ~15 / ~90,000 || Graph
+--- END TABLE ---
+[Heading2] 5.9 Graph Modeling Principle — What Belongs in the Graph
+This is the single most important architectural rule in this document. Raw time punches (~90M+ rows) and individual payroll transaction lines (~28M rows) must never be loaded as individual graph nodes. A property graph is not an efficient store for high-cardinality, low-relational-value log data at this volume, and doing so will make both the bulk load and every subsequent query unworkably slow. Instead: raw punches and transaction lines are cleansed and aggregated in the Silver/Gold lakehouse layer into per-employee, per-pay-period summaries (TimecardSummary, PayrollSummary), and only those summaries — roughly 5 million nodes each rather than 90–100 million — are loaded into Neo4j. The graph holds the entities and relationships that benefit from traversal (org structure, employment history, compensation history, summarized time/pay); the lakehouse retains full transactional grain for drill-down, reconciliation, and any analytics that need it, addressable from the graph via the pay_period_id and employee key.
+[Heading1] 6. Environment & Access Prerequisites
+Confirm the following are provisioned before development begins. Sizing guidance reflects the 80K–100K employee target — do not provision at pilot-scale defaults.
+[ListParagraph] AWS account (dedicated sandbox/dev account recommended) with billing alerts and a budget cap configured. Expect meaningfully higher spend than a pilot-scale build — review the cost implications of Glue DPU-hours and Neo4j AuraDB Professional (or EC2) before starting.
+[ListParagraph] IAM role/user for the project team with scoped permissions: S3 read/write on the project bucket, AWS Glue, Amazon Bedrock model invocation, and CloudWatch logging. Follow least-privilege.
+[ListParagraph] Amazon Bedrock model access requested and approved for at least one chat/completion model and one embedding model (e.g., Titan Embeddings) in the target region.
+[ListParagraph] Neo4j AuraDB Professional tier (or self-hosted Neo4j on an EC2 instance sized with sufficient RAM for page cache at this node/relationship count — consult Neo4j's sizing calculator once entity counts from Section 5.7 are finalized). The free tier's node/relationship caps will be exceeded quickly at this scale.
+[ListParagraph] AWS Glue configured with an adequate number of workers (G.1X/G.2X, autoscaling enabled) sized for source tables in the tens of millions of rows.
+[ListParagraph] neo4j-admin available for offline bulk import (the recommended load method at this scale — see Phase 3) — confirm whether this requires self-hosting Neo4j or whether the team's AuraDB tier supports an equivalent bulk-import path.
+[ListParagraph] Python 3.10+ environment with pandas, boto3, neo4j (Python driver), neo4j-graphrag, Faker, streamlit; PySpark environment (via Glue) for the high-volume table generation and Silver processing.
+[ListParagraph] Git repository access for version control, with a branching strategy agreed before Phase 1 begins.
+[ListParagraph] Access to the public GitHub reference lab: neo4j-partners/hands-on-lab-neo4j-and-amazon — note that this lab is built at a much smaller scale than this project; use it for the GraphRAG/Bedrock integration pattern, not for load-volume guidance.
+[Heading1] 7. Phase-Wise Requirements
+[Heading2] Phase 1 — Bronze: Data Ingestion to S3
+Objective: land synthetic source data in S3 at full 80K–100K employee scale, validated first on a pilot subset.
+[ListParagraph] Build a configurable synthetic data generator (employee count, years of history, and pay frequency as parameters) covering every entity in Section 5. Generate small dimension tables (LegalEntity, Division, Department, JobProfile, Grade, etc.) with pandas/Faker; generate the two high-volume fact tables (raw time punches, raw payroll transaction lines) using PySpark so generation itself is distributed and completes in reasonable time.
+[ListParagraph] First run and validate the generator at pilot scale (2,000–5,000 employees). Confirm schema correctness and referential integrity before scaling up.
+[ListParagraph] Scale the generator to the full 80,000–100,000 employee target and regenerate all tables.
+[ListParagraph] Deliberately introduce identifier mismatches across the three simulated source systems (HR/Kronos/ADP) proportional to the same rate used at pilot scale, to preserve a realistic entity-resolution problem at volume.
+[ListParagraph] Land all files in S3, high-volume tables as partitioned Parquet, smaller dimension tables as CSV, partitioned by simulated source system.
+[ListParagraph] Acceptance criteria: full-scale row counts are within expected range of the Section 5.7 estimates; schema matches Section 5.1–5.5; pilot-scale validation was completed and documented before the full-scale run.
+[Heading2] Phase 2 — Silver: Cleansing, Entity Resolution & Aggregation
+Objective: produce conformed master tables and the two critical aggregation outputs (PayrollSummary, TimecardSummary) at full scale.
+[ListParagraph] Write AWS Glue (PySpark) jobs, sized with sufficient workers, that read all Bronze tables at full volume.
+[ListParagraph] Implement entity resolution logic to reconcile identifiers across HR, Kronos, and ADP into a single canonical employee key, at the full data volume (this is a materially harder problem at 90,000 employees than at 2,000 — fuzzy-matching approaches that were fast enough at pilot scale may need to be reworked for distributed execution).
+[ListParagraph] Aggregate raw time punches into TimecardSummary (one row per employee per pay period: total_hours, overtime_hours, exception_flag) and raw payroll transaction lines into PayrollSummary (one row per employee per pay period: gross_pay, net_pay, plus the per-element breakdown needed for the INCLUDES_ELEMENT relationship).
+[ListParagraph] Produce conformed dimension tables for every Tier 1 entity in Section 5.1–5.4, and write all Silver output to S3 in Parquet.
+[ListParagraph] Acceptance criteria: zero duplicate canonical employee keys; a documented match-rate metric; unmatched records logged separately; PayrollSummary and TimecardSummary row counts reconcile against employee count × pay period count; Glue job run time and cost documented for future reference.
+[Heading2] Phase 3 — Gold: Neo4j Knowledge Graph Construction
+Objective: bulk-load conformed and aggregated Silver data into Neo4j following the full tiered ontology in Section 5, at a volume of roughly 10–12 million nodes.
+[ListParagraph] Provision Neo4j AuraDB Professional (or sized self-hosted Neo4j) per Section 6.
+[ListParagraph] Use neo4j-admin database import (offline bulk import from CSV) for the initial full-scale load rather than LOAD CSV or Cypher MERGE — the latter are not performant at millions of nodes/relationships. Reserve Cypher-based loading for incremental updates only.
+[ListParagraph] Create uniqueness constraints and indexes on all natural keys (Employee.employment_id, Person.person_id, Position.position_id, etc.) before or immediately after the bulk import, per Neo4j's documented best practice for large imports.
+[ListParagraph] Load Tier 1 (Section 5.1–5.4) first and validate before adding Tier 2 (Section 5.5).
+[ListParagraph] Validate the graph with at least eight multi-hop Cypher queries that specifically exercise the richer ontology — for example: promotion velocity by job family (using Assignment history); span of control by manager (using the effective-dated REPORTS_TO edge); compensation compression within a grade (using CompensationRecord history); departments with the highest aggregate overtime (using TimecardSummary).
+[ListParagraph] Benchmark and document query response times at full scale; note any queries that require additional indexing or query restructuring.
+[ListParagraph] Acceptance criteria: node and relationship counts reconcile against Silver output; all eight validation queries return correct, spot-checked results within an acceptable response time; bulk import run time is documented.
+[Heading2] Phase 4a — Vector Search Enablement
+Objective: enable semantic search over the full unstructured performance review corpus (~150,000–200,000 records).
+[ListParagraph] Generate embeddings for the REVIEW_TEXT field using an Amazon Bedrock embedding model, batched appropriately for the corpus size.
+[ListParagraph] Store embeddings as a property on the PerformanceReview node and create a Neo4j native vector index (or index in Amazon OpenSearch Serverless if preferred).
+[ListParagraph] Build a similarity-search query/function: given a natural-language phrase, return the most semantically similar review records.
+[ListParagraph] Acceptance criteria: querying with a paraphrased version of a known review returns that review (or a close semantic match) in the top 3 results; embedding generation run time and cost for the full corpus is documented.
+[Heading2] Phase 4b — GraphRAG Question-Answering Layer
+Objective: answer natural-language questions — including ones that require traversing the extended ontology — by translating them into Cypher and grounding the answer in real graph traversal results.
+[ListParagraph] Install and configure the neo4j-graphrag-python library, connected to both Neo4j and Amazon Bedrock.
+[ListParagraph] Implement Text2Cypher: the LLM receives the full ontology schema (Tier 1 + Tier 2) and a natural-language question, and generates a Cypher query.
+[ListParagraph] Execute the generated Cypher against the graph and pass the results back to the LLM to compose a final natural-language answer.
+[ListParagraph] Build and document a test bank of at least 20 sample HR questions, including at least 8 that specifically require the richer ontology (e.g., “Which job families have the highest promotion rate into management positions?”, “Which departments show the largest compensation compression within grade?”, “Which managers have the largest span of control and how has that changed over the last year?”).
+[ListParagraph] Acceptance criteria: at least 16 of 20 test questions return correct answers with the generated Cypher query shown alongside the answer for explainability; response time at full graph scale is documented.
+[Heading2] Phase 5 — Front-End Application
+Objective: deliver a usable interface for the demo.
+[ListParagraph] Build a Streamlit app (fastest path) or a React front end calling a Lambda-hosted API.
+[ListParagraph] UI should accept a free-text question, display the natural-language answer, show the generated Cypher query, and display query response time for transparency at scale.
+[ListParagraph] Include the Phase 4a vector search as a secondary tab/mode alongside the GraphRAG Q&A mode.
+[ListParagraph] Acceptance criteria: a non-technical reviewer can use the app unaided to ask at least 8 of the test-bank questions (including at least 3 ontology-dependent ones) and get correct answers.
+[Heading1] 8. Non-Functional Requirements
+[ListParagraph] Security: least-privilege IAM; no hardcoded credentials — use environment variables or AWS Secrets Manager.
+[ListParagraph] Data privacy: synthetic data only at every stage; no real employee/client data is to be used or uploaded; demographic attributes on Person are synthetic categorical buckets, never real PII.
+[ListParagraph] Cost control: tag all resources with a project identifier; set a budget alert; monitor Glue DPU-hours and Bedrock token spend closely given the increased data volume; tear down or pause Neo4j / EC2 when not actively in use.
+[ListParagraph] Performance: document bulk load time, aggregation job run time, and GraphRAG query response time at full scale; flag any query exceeding an agreed response-time threshold for optimization.
+[ListParagraph] Version control: all code committed to Git with a README per phase.
+[ListParagraph] Logging: capture pipeline run logs (CloudWatch) sufficient to debug a failed load at this data volume.
+[ListParagraph] Reproducibility: another engineer should be able to tear down and rebuild the entire environment from the documentation alone, including the pilot-scale validation step.
+[Heading1] 9. Deliverables Checklist
+--- TABLE ---
+Deliverable || Description || Phase
+Synthetic data generator || Configurable generator (employee count, years, pay frequency) covering all Section 5 entities, Spark-based for high-volume tables || 1
+Pilot-scale validation report || Confirmation the pipeline works correctly at 2,000–5,000 employees before scale-up || 1
+Bronze data in S3 || Full-scale raw files landed and partitioned || 1
+Silver transformation pipeline || Glue jobs for cleansing, entity resolution, and PayrollSummary/TimecardSummary aggregation at scale || 2
+Ontology schema document || Finalized Tier 1 + Tier 2 node/relationship schema || 3
+Populated Neo4j graph || Bulk-loaded, constrained, indexed, and validated knowledge graph (~10–12M nodes) || 3
+Query performance benchmark || Documented response times for validation and test-bank queries at full scale || 3/4b
+Vector index || Embeddings generated and indexed for the full review corpus || 4a
+GraphRAG Q&A service || Working Text2Cypher pipeline with 20+ question test-bank results || 4b
+Front-end demo app || Streamlit or React application with response-time display || 5
+Architecture & runbook documentation || Setup, teardown, sizing, and cost-estimate documentation at this scale || All
+--- END TABLE ---
+[Heading1] 10. Reference Materials
+[ListParagraph] Neo4j GraphAcademy — free courses on Cypher, graph data modeling, and GraphRAG.
+[ListParagraph] Neo4j documentation on neo4j-admin database import (bulk import) — required reading before Phase 3 at this scale.
+[ListParagraph] Neo4j AuraDB sizing calculator/documentation — use to confirm instance sizing once Section 5.7 volumes are finalized.
+[ListParagraph] GitHub: neo4j-partners/hands-on-lab-neo4j-and-amazon — for the Bedrock + GraphRAG integration pattern (built at smaller scale; not a sizing reference).
+[ListParagraph] AWS documentation: AWS Glue job sizing/DPU guidance; Amazon Bedrock Knowledge Bases and Amazon Neptune GraphRAG reference architecture (useful comparison point if the team later evaluates Neptune as a managed alternative at this scale).

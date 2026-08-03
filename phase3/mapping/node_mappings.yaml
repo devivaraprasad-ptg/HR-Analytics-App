@@ -1,0 +1,159 @@
+# Columns stripped from all Gold export files (Silver lineage / ER audit fields).
+strip_columns:
+  - processed_at
+  - pipeline_version
+  - kronos_match_method
+  - adp_match_method
+  - kronos_match_confidence
+  - adp_match_confidence
+  - hr_employment_id
+  - kronos_employee_id
+  - adp_employee_id
+  - kronos_badge_id
+  - adp_file_number
+  - element_category
+
+nodes:
+  - label: LegalEntity
+    tier: 1
+    source: dimensions/legal_entity
+    id_field: legal_entity_id
+    properties: [legal_entity_id, name, country]
+
+  - label: Division
+    tier: 1
+    source: dimensions/division
+    id_field: division_id
+    properties: [division_id, name, legal_entity_id]
+
+  - label: Department
+    tier: 1
+    source: dimensions/department
+    id_field: dept_id
+    properties: [dept_id, name, cost_center, division_id, location_id]
+
+  - label: Location
+    tier: 1
+    source: dimensions/location
+    id_field: location_id
+    properties: [location_id, site_name, city, region, country]
+
+  - label: JobFamily
+    tier: 1
+    source: dimensions/job_family
+    id_field: job_family_id
+    properties: [job_family_id, name]
+
+  - label: JobProfile
+    tier: 1
+    source: dimensions/job_profile
+    id_field: job_code
+    properties: [job_code, title, flsa_status, job_family_id]
+
+  - label: Position
+    tier: 1
+    source: dimensions/position
+    id_field: position_id
+    properties: [position_id, status, dept_id, job_code, grade_id]
+
+  - label: Grade
+    tier: 1
+    source: dimensions/grade
+    id_field: grade_id
+    properties: [grade_id, name, min_salary, max_salary]
+
+  - label: Person
+    tier: 1
+    source: dimensions/person
+    id_field: person_id
+    properties: [person_id, gender_category, birth_year_bucket]
+
+  - label: Employee
+    tier: 1
+    source: dimensions/employee
+    id_field: employment_id
+    properties: [employment_id, person_id, hire_date, termination_date, employee_type, worker_status, paygroup_id]
+
+  - label: Assignment
+    tier: 1
+    source: dimensions/assignment
+    id_field: assignment_id
+    properties: [assignment_id, employment_id, position_id, manager_employment_id, effective_start_date, effective_end_date, is_current]
+
+  - label: CompensationRecord
+    tier: 1
+    source: dimensions/compensation
+    id_field: comp_id
+    properties: [comp_id, employment_id, effective_date, base_salary, currency, comp_type]
+
+  - label: PayGroup
+    tier: 1
+    source: dimensions/pay_group
+    id_field: paygroup_id
+    properties: [paygroup_id, name, pay_frequency, country]
+
+  - label: PayPeriod
+    tier: 1
+    source: dimensions/pay_period
+    id_field: pay_period_id
+    properties: [pay_period_id, paygroup_id, start_date, end_date, pay_date]
+
+  - label: PayElement
+    tier: 1
+    source: dimensions/pay_element
+    id_field: pay_element_code
+    properties: [pay_element_code, description, category, taxable_flag]
+
+  - label: PayrollSummary
+    tier: 1
+    source: payroll_summary
+    id_field: summary_id
+    properties: [summary_id, employment_id, pay_period_id, gross_pay, net_pay]
+
+  - label: Schedule
+    tier: 1
+    source: dimensions/schedule
+    id_field: schedule_id
+    properties: [schedule_id, pattern_name, expected_weekly_hours]
+
+  - label: TimecardSummary
+    tier: 1
+    source: timecard_summary
+    id_field: timecard_id
+    properties: [timecard_id, employment_id, pay_period_id, total_hours, overtime_hours, exception_flag]
+
+  - label: AbsenceRequest
+    tier: 1
+    source: dimensions/absence_request
+    id_field: leave_id
+    properties: [leave_id, employment_id, leave_type, start_date, end_date, status, hours]
+
+  - label: PerformanceReview
+    tier: 2
+    source: dimensions/performance_review
+    id_field: review_id
+    properties: [review_id, employment_id, review_date, overall_rating, review_text]
+
+  - label: Goal
+    tier: 2
+    source: dimensions/goal
+    id_field: goal_id
+    properties: [goal_id, employment_id, description, status]
+
+  - label: Skill
+    tier: 2
+    source: dimensions/skill
+    id_field: skill_id
+    properties: [skill_id, skill_name, category]
+
+  - label: BenefitPlan
+    tier: 2
+    source: dimensions/benefit_plan
+    id_field: plan_id
+    properties: [plan_id, plan_name, plan_type]
+
+  - label: BenefitEnrollment
+    tier: 2
+    source: dimensions/benefit_enrollment
+    id_field: enrollment_id
+    properties: [enrollment_id, employment_id, plan_id, effective_date, coverage_tier]

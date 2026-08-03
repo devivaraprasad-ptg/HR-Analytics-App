@@ -1,0 +1,65 @@
+# Bronze table definitions per simulated source system
+
+hr:
+  format: csv
+  tables:
+    legal_entity: [hr_legal_entity_id, name, country]
+    division: [hr_division_id, name, hr_legal_entity_id]
+    location: [hr_location_id, site_name, city, region, country]
+    department: [hr_dept_id, name, cost_center, hr_division_id, hr_location_id]
+    job_family: [hr_job_family_id, name]
+    job_profile: [hr_job_code, title, flsa_status, hr_job_family_id]
+    grade: [hr_grade_id, name, min_salary, max_salary]
+    position: [hr_position_id, status, hr_dept_id, hr_job_code, hr_grade_id]
+    person: [hr_person_id, gender_category, birth_year_bucket]
+    employee: [hr_employment_id, hr_person_id, hire_date, termination_date, employee_type, worker_status, hr_paygroup_id]
+    assignment: [hr_assignment_id, hr_employment_id, hr_position_id, hr_manager_employment_id, effective_start_date, effective_end_date, is_current]
+    compensation: [hr_comp_id, hr_employment_id, effective_date, base_salary, currency, comp_type]
+    pay_group: [hr_paygroup_id, name, pay_frequency, country]
+    pay_period: [hr_pay_period_id, hr_paygroup_id, start_date, end_date, pay_date]
+    pay_element: [hr_pay_element_code, description, category, taxable_flag]
+    schedule: [hr_schedule_id, pattern_name, expected_weekly_hours]
+    absence_request: [hr_leave_id, hr_employment_id, leave_type, start_date, end_date, status, hours]
+    performance_review: [hr_review_id, hr_employment_id, review_date, overall_rating, review_text]
+    goal: [hr_goal_id, hr_employment_id, description, status]
+    skill: [hr_skill_id, skill_name, category]
+    employee_skill: [hr_employment_id, hr_skill_id, proficiency]
+    benefit_plan: [hr_plan_id, plan_name, plan_type]
+    benefit_enrollment: [hr_enrollment_id, hr_employment_id, hr_plan_id, effective_date, coverage_tier]
+
+kronos:
+  format: mixed
+  tables:
+    employee_xref:
+      format: csv
+      columns: [kronos_employee_id, kronos_badge_id]
+    schedule:
+      format: csv
+      columns: [kronos_schedule_id, kronos_employee_id, pattern_name, expected_weekly_hours]
+    time_punch:
+      format: parquet
+      partition_by: [punch_date]
+      columns: [punch_id, kronos_employee_id, punch_timestamp, punch_type, exception_code, punch_date]
+
+adp:
+  format: mixed
+  tables:
+    employee_xref:
+      format: csv
+      columns: [adp_employee_id, adp_file_number]
+    pay_group:
+      format: csv
+      columns: [adp_paygroup_id, name, pay_frequency, country]
+    pay_period:
+      format: csv
+      columns: [adp_pay_period_id, adp_paygroup_id, start_date, end_date, pay_date]
+    pay_element:
+      format: csv
+      columns: [adp_pay_element_code, description, category, taxable_flag]
+    payroll_transaction:
+      format: parquet
+      partition_by: [adp_pay_period_id]
+      columns: [transaction_id, adp_employee_id, adp_pay_period_id, adp_pay_element_code, amount]
+
+meta:
+  id_mismatch_manifest: [source_system, canonical_employment_id, source_employee_id, mismatch_type]
